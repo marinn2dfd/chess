@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goddess Marin • Chess</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+    <style>
+        body { background: linear-gradient(135deg, #1a0f2e 0%, #2d1b4e 100%); }
+        .marin-bg {
+            background-image: url('https://file.garden/aiPRuObAgXvOAB-r/IMG_4952.jpeg'); /* Change to your Marin image */
+            background-size: cover; background-position: center; background-attachment: fixed;
+            position: fixed; inset: 0; z-index: -1; opacity: 0.22;
+        }
+        #board { width: 100% !important; max-width: 480px; margin: 0 auto; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5); }
+    </style>
+</head>
+<body class="min-h-screen text-white">
+    <div class="marin-bg"></div>
+
+    <div class="max-w-xl mx-auto px-4 py-8">
+        <div class="text-center mb-6">
+            <h1 class="text-4xl font-bold tracking-[3px]">GODDESS MARIN</h1>
+            <p class="text-pink-400 mt-1">Chess • Play against Goddess</p>
+        </div>
+
+        <div class="chess-container bg-zinc-900/90 rounded-3xl p-6 shadow-2xl border border-pink-500/20">
+            <div id="board" class="mx-auto"></div>
+
+            <div id="status" class="mt-6 text-center text-lg font-medium text-zinc-300 bg-zinc-950 py-3.5 rounded-2xl">
+                Your move, pet...
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <button onclick="resetGame()" class="flex-1 py-3.5 bg-zinc-800 active:bg-zinc-700 rounded-2xl text-sm font-medium border border-zinc-700">
+                    RESET
+                </button>
+                <button onclick="claimReward()" class="flex-1 py-3.5 bg-pink-600 active:bg-pink-500 rounded-2xl text-sm font-semibold">
+                    CLAIM REWARD
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Modal -->
+    <div id="reward-modal" onclick="hideModal()" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+        <div onclick="event.stopImmediatePropagation()" class="bg-zinc-900 border border-pink-500/40 rounded-3xl p-8 w-full max-w-sm text-center">
+            <div class="text-6xl mb-4">♟︎</div>
+            <h2 class="text-2xl font-semibold mb-2">Well done, pet...</h2>
+            <p class="text-zinc-400 text-sm mb-6">You beat Goddess</p>
+
+            <div class="bg-black/60 border border-pink-500/30 rounded-2xl p-5 mb-6">
+                <div class="text-xs text-pink-400">PASSWORD</div>
+                <div id="password-text" class="text-3xl font-mono tracking-[4px] mt-1">MARINS-CHESS-SLAVE1012</div>
+            </div>
+
+            <button onclick="hideModal()" class="w-full py-4 bg-pink-600 active:bg-pink-500 rounded-2xl font-semibold">
+                THANK YOU GODDESS
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let board;
+        let game = new Chess();
+
+        // Daha akıllı AI
+        function makeSmartMove() {
+            let possibleMoves = game.moves({ verbose: true });
+            if (possibleMoves.length === 0) return;
+
+            let bestMove = null;
+            let bestScore = -9999;
+
+            for (let move of possibleMoves) {
+                let score = 0;
+
+                // Yakalama yapıyorsa puan ver
+                if (move.captured) {
+                    score += 10;
+                    if (move.captured === 'q') score += 20;
+                    if (move.captured === 'r') score += 10;
+                }
+
+                // Şah çekiyorsa ekstra puan
+                game.move(move);
+                if (game.in_check()) score += 15;
+                game.undo();
+
+                // Merkez karelere gitmeyi tercih et
+                if (['d4', 'd5', 'e4', 'e5'].includes(move.to)) score += 3;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = move;
+                }
+            }
+
+            // Eğer iyi hamle bulamazsa rastgele yapsın
+            if (!bestMove) {
+                bestMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+            }
+
+            game.move(bestMove);
+            board.position(game.fen());
+            updateStatus();
+        }
+
+        function updateStatus() {
+            let statusEl = document.getElementById('status');
+
+            if (game.in_checkmate()) {
+                statusEl.innerHTML = (game.turn() === 'b') ? 'You win! Claim your reward.' : 'Goddess wins.';
+                if (game.turn() === 'b') {
+                    setTimeout(() => {
+                        document.getElementById('reward-modal').classList.remove('hidden');
+                    }, 700);
+                }
+            } else if (game.in_draw()) {
+                statusEl.innerHTML = 'Draw.';
+            } else {
+                statusEl.innerHTML = (game.turn() === 'w') ? 'Your move, pet...' : 'Goddess is thinking...';
+            }
+        }
+
+        function onDrop(source, target) {
+            let move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q'
+            });
+
+            if (move === null) return 'snapback';
+
+            updateStatus();
+            setTimeout(makeSmartMove, 300);
+        }
+
+        function resetGame() {
+            game = new Chess(); // Standart başlangıç
+            board.position('start');
+            document.getElementById('status').innerHTML = 'Your move, pet...';
+            document.getElementById('reward-modal').classList.add('hidden');
+        }
+
+        function claimReward() {
+            if (game.in_checkmate() && game.turn() === 'b') {
+                document.getElementById('reward-modal').classList.remove('hidden');
+            } else {
+                alert("You must win the game first.");
+            }
+        }
+
+        function hideModal() {
+            document.getElementById('reward-modal').classList.add('hidden');
+        }
+
+        function initBoard() {
+            let boardSize = Math.min(window.innerWidth - 60, 480);
+
+            board = Chessboard('board', {
+                draggable: true,
+                position: 'start',
+                onDrop: onDrop,
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            });
+
+            document.getElementById('board').style.width = boardSize + 'px';
+            document.getElementById('board').style.height = boardSize + 'px';
+
+            game = new Chess();
+            updateStatus();
+        }
+
+        window.onload = initBoard;
+    </script>
+</body>
+</html>
